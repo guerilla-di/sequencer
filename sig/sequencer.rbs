@@ -1,0 +1,8 @@
+# The types are in the comments in lib/, this only has what can't be expressed there
+module Sequencer
+  extend Sequencer
+
+  class Sequence
+    alias length file_count
+  end
+end

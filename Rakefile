@@ -11,7 +11,14 @@ Rake::TestTask.new("test") do |t|
   t.pattern = "test/**/test_*.rb"
 end
 
+desc "Check the types"
+task :types do
+  sh "steep", "check"
+end
+
 task default: [:test, :standard]
+# Steep needs a newer Ruby than we do
+task default: :types if RUBY_VERSION >= "3.3"
 
 # "release" starts with "build", so nothing gets tagged or pushed if this fails
 task build: :default
