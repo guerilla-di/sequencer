@@ -3,7 +3,7 @@ require "rake/testtask"
 require "standard/rake"
 
 # The executables have no .rb extension, so standardrb only checks them when they are named
-ENV["STANDARDOPTS"] ||= ". #{Dir["bin/*"].join(" ")}"
+ENV["STANDARDOPTS"] ||= ". .duel.rb #{Dir["bin/*"].join(" ")}"
 
 desc "Run all tests"
 Rake::TestTask.new("test") do |t|

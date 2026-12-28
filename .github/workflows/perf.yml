@@ -1,0 +1,23 @@
+name: Performance
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read # to see if there is a "duel: accept" label
+
+jobs:
+  # Compares a pull request with its target branch, and a push with the commit before it. The limits are in .duel.rb
+  duel:
+    uses: sferik/duel-ruby/.github/workflows/duel.yml@ac6e812f1ddf3dfd4fedc4fa1356401a0f5e68b8 # v0.5.0
+    with:
+      ruby-version: "4"
+      timeout-minutes: 30
