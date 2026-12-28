@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0
+
 * Large sequences are up to 17 times faster to detect and split, and Sequence#include? no longer scans all files
 * Sequencer.from_single_file, Sequencer::Padder and files without numbers need less time and memory
 * Filenames with bytes that are invalid in the current encoding no longer raise, for example Latin-1 names or LANG=C
