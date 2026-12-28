@@ -27,7 +27,7 @@ class Sequencer::Padder
     end
 
     # rseqpad skips single files, so they are not in the list but can still be in the way
-    occupied = renames.select { |from, to| from != to && File.exist?(to) }.map(&:last)
+    occupied = renames.select { |from, to| Sequencer.occupied?(from, to) }.map(&:last)
     if occupied.any?
       raise "Cannot rename - #{occupied.join(", ")} already in place"
     end

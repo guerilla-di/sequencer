@@ -1,3 +1,5 @@
+require "set"
+
 module Sequencer
   require_relative "sequencer/version"
 
@@ -5,12 +7,13 @@ module Sequencer
 
   # The digit in extensions like .cr2, .r3d, .3fr or .mp4 is not a frame number, neither are digits in a UUID.
   # Sequencer::Filename finds the same numbers but faster, use that instead.
-  # The part before the number has to step over entire UUIDs, otherwise we would find a number inside of one
+  # The part before the number has to step over entire UUIDs, otherwise we would find a number inside of one.
+  # There must be just one way to match every character, or it will take forever with some filenames
   NUMBERS_AT_END = /
     \A(?:#{UUID} | (?!#{UUID})(?m:.))*?\K
     (?!#{UUID} | (?<=\.)\d[a-z]{2}\z | (?<=\.[a-z])\d[a-z]\z | (?<=\.[a-z]{2})\d\z)
-    (\d+)
-    ((?:#{UUID} | [^\d\/])*\.(?:\d[a-z]{2}|[a-z]\d[a-z]|[a-z]{2}\d) | (?:#{UUID} | [^\d\/])+)?\z
+    (?<!\d)(\d++)
+    ((?:#{UUID} | (?!#{UUID})[^\d\/])*\.(?:\d[a-z]{2}|[a-z]\d[a-z]|[a-z]{2}\d) | (?:#{UUID} | (?!#{UUID})[^\d\/])+)?\z
   /xi
 
   extend self
@@ -42,9 +45,25 @@ module Sequencer
   end
 
   # Detects sequences in the passed directory and all of it's subdirectories
-  # It will skip all the entries starting with a dot
+  # It will skip all the entries starting with a dot. Every directory gets visited once,
+  # even if there are multiple symlinks to it or if the symlinks go in circles
   def recursive_entries(of_dir)
-    entries_below(of_dir, []).sort
+    found = []
+    visited = Set.new
+    directories = [of_dir]
+    # Go through the actual directories first, so that we prefer the real path of a file
+    symlinks = []
+
+    while (directory = directories.shift || symlinks.shift)
+      next unless visited.add?(File.realpath(directory))
+
+      found.concat(entries(directory))
+      subdirectories(directory).sort.each do |name|
+        path = File.join(directory, name)
+        (File.symlink?(path) ? symlinks : directories) << path
+      end
+    end
+    found.sort
   end
 
   # Detect a Sequence from a single file and return a handle to it
@@ -74,6 +93,13 @@ module Sequencer
     return nil unless digits
 
     [escape_glob(base) + ("[0-9]" * digits.length) + escape_glob(suffix), digits.length]
+  end
+
+  # Tells whether renaming would replace another file
+  def occupied?(from_path, to_path)
+    return false unless File.exist?(to_path) || File.symlink?(to_path)
+
+    from_path != to_path && !File.identical?(from_path, to_path)
   end
 
   private
@@ -112,18 +138,6 @@ module Sequencer
       !padded || other_digits.length == digits.length ||
         (other_digits.length > digits.length && !other_digits.start_with?("0"))
     end
-  end
-
-  def entries_below(of_dir, parents)
-    # Symlinks can point back to one of the parent directories
-    real_path = File.realpath(of_dir)
-    return [] if parents.include?(real_path)
-
-    found = entries(of_dir)
-    subdirectories(of_dir).each do |name|
-      found.concat(entries_below(File.join(of_dir, name), parents + [real_path]))
-    end
-    found
   end
 
   public
@@ -288,15 +302,16 @@ module Sequencer
         raise "This would overwrite old files with the renamed ones (#{error[0..1].join(", ")}..)"
       end
 
-      if (error = (Dir.entries(destination) & rename_map.values)).any?
+      renames = rename_map.map { |from, to| [File.join(directory, from), File.join(destination, to)] }
+
+      # Ask the file system instead of comparing names, since for some file systems "A.tif" and "a.tif" are the same
+      occupied = renames.select { |src, dest| Sequencer.occupied?(src, dest) }
+      if occupied.any?
+        error = occupied.map { |_, dest| File.basename(dest) }
         raise "Files that will be created by the rename are already in place (#{error[0..1].join(", ")}..)"
       end
 
-      rename_map.each_pair do |from_path, to_path|
-        src, dest = File.join(directory, from_path), File.join(destination, to_path)
-        File.rename(src, dest)
-        # yield(src, dest)
-      end
+      renames.each { |src, dest| File.rename(src, dest) }
 
       self.class.new(destination, rename_map.values)
     end

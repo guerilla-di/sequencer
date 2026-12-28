@@ -52,6 +52,12 @@ Sequencer requires Ruby 3.0 or newer.
 
 Run `bundle install`, then `bundle exec rake` for the tests and the linter.
 
+The tests include a fuzzer, which uses the Minitest seed. If it finds something, repeat it with the seed from the output:
+
+    $ SEED=1234 bundle exec rake test TEST=test/test_fuzz.rb
+
+and to search for longer, use `FUZZ_ROUNDS=20`.
+
 To release a new version, update `lib/sequencer/version.rb` and `CHANGELOG.md`, commit and run `bundle exec rake release`.
 This runs the tests and the linter, tags the version, pushes to GitHub and publishes the gem to RubyGems.
 

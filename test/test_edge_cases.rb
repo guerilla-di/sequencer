@@ -3,6 +3,7 @@ require "tmpdir"
 require "fileutils"
 require "pathname"
 require "set"
+require "timeout"
 require_relative "../lib/sequencer"
 
 class EdgeCasesTest < Minitest::Test
@@ -106,7 +107,9 @@ class EdgeCasesTest < Minitest::Test
     File.symlink("#{@dir}/real", "#{@dir}/linked")
     2.times { |i| File.symlink("/nope", "#{@dir}/broken.#{i}.tif") }
     assert_equal ["broken.[0..1].tif"], Sequencer.entries(@dir).map(&:to_s)
-    assert_equal ["broken.[0..1].tif", "a.1.tif", "a.1.tif"], Sequencer.recursive_entries(@dir).map(&:to_s)
+    # The linked directory is the same as the real one
+    assert_equal ["broken.[0..1].tif", "a.1.tif"], Sequencer.recursive_entries(@dir).map(&:to_s)
+    assert_equal "#{@dir}/real", Sequencer.recursive_entries(@dir).last.directory
   end
 
   def test_directory_given_as_pathname_or_with_a_trailing_slash
@@ -117,6 +120,20 @@ class EdgeCasesTest < Minitest::Test
       assert_kind_of String, seq.directory
     end
     assert_equal 1, Sequencer.from_single_file(Pathname("#{@dir}/a.1.tif")).length
+  end
+
+  def test_bulk_rename_on_a_case_insensitive_file_system
+    touch "a.1.tif", "a.2.tif", "B.1.tif"
+    seq = Sequencer.from_single_file("#{@dir}/a.1.tif")
+    if File.exist?("#{@dir}/b.1.tif")
+      assert_raises(RuntimeError) { seq.bulk_rename("b") }
+      # Only changing the case replaces nothing
+      seq.bulk_rename("A")
+      assert_equal %w[A.1.tif A.2.tif B.1.tif], Dir.children(@dir).sort
+    else
+      seq.bulk_rename("b")
+      assert_equal %w[B.1.tif b.1.tif b.2.tif], Dir.children(@dir).sort
+    end
   end
 
   def test_extensions
@@ -186,6 +203,26 @@ class EdgeCasesTest < Minitest::Test
     capture_io { assert_raises(RuntimeError) { seq.bulk_rename("no number, 100%%") } }
     assert_raises(ArgumentError) { seq.bulk_rename("bad pattern, 100%") }
     assert_equal names, Dir.children(@dir).sort
+  end
+
+  # These were found by the fuzzer
+  def test_filenames_which_made_regular_expressions_explode
+    # A UUID without digits could be matched both as a UUID and as separate letters
+    letters = "abcdefab-abcd-abcd-abcd-abcdefabcdef_"
+    ["1" * 50_000 + "/", "1_#{letters * 1000}/", "1_#{letters * 1000}1/"].each do |name|
+      Timeout.timeout(2) do
+        assert_nil Sequencer::Filename.split(name)
+        assert_nil Sequencer::NUMBERS_AT_END.match(name)
+      end
+    end
+  end
+
+  def test_recursive_entries_with_directories_which_all_link_to_each_other
+    dirs = (1..12).map { |i| "#{@dir}/d#{i}" }
+    dirs.each { |dir| touch "#{File.basename(dir)}/a.1.tif" }
+    dirs.permutation(2) { |from, to| File.symlink(to, "#{from}/to_#{File.basename(to)}") }
+    found = Timeout.timeout(5) { Sequencer.recursive_entries(@dir) }
+    assert_equal dirs.sort, found.map(&:directory).sort
   end
 
   def test_random_filenames
