@@ -50,7 +50,10 @@ Sequencer requires Ruby 3.0 or newer.
 
 ## Development
 
-Run `bundle install`, then `bundle exec rake` for the tests and the linter.
+Run `bundle install`, then `bundle exec rake` for the tests, the linter and the type checks.
+
+The types are in the comments, using the [inline RBS syntax](https://github.com/ruby/rbs/blob/master/docs/inline.md).
+[Steep](https://github.com/soutaro/steep) checks them with `bundle exec rake types`, which needs Ruby 3.3 or newer.
 
 The tests include a fuzzer, which uses the Minitest seed. If it finds something, repeat it with the seed from the output:
 
@@ -71,7 +74,7 @@ Every night master gets compared with the last release, on all Ruby versions tha
     $ bundle exec duel --base last-release
 
 To release a new version, update `lib/sequencer/version.rb` and `CHANGELOG.md`, commit and run `bundle exec rake release`.
-This runs the tests and the linter, tags the version, pushes to GitHub and publishes the gem to RubyGems.
+This runs all of these checks, tags the version, pushes to GitHub and publishes the gem to RubyGems.
 
 ## License
 
