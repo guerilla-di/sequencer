@@ -1,0 +1,28 @@
+name: Nightly performance
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+  # Schedules only run on master, so this is the way to test changes to this file
+  pull_request:
+    paths: [.github/workflows/nightly.yml]
+
+permissions:
+  contents: read
+  pull-requests: read # to see which changes had a "duel: accept" label
+
+jobs:
+  # Compares with the last release, to catch many small slowdowns which are acceptable one by one
+  duel:
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["3.3", "3.4", "4"] # Duel does not support older ones
+    uses: sferik/duel-ruby/.github/workflows/duel.yml@ac6e812f1ddf3dfd4fedc4fa1356401a0f5e68b8 # v0.5.0
+    with:
+      ruby-version: ${{ matrix.ruby }}
+      report: ruby-${{ matrix.ruby }}
+      timeout-minutes: 30
+      # Duel only picks the last release by itself if it runs on a schedule
+      setup: if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo "DUEL_BASE=last-release" >> "$GITHUB_ENV"; fi
