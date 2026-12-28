@@ -136,6 +136,14 @@ class EdgeCasesTest < Minitest::Test
     end
   end
 
+  def test_from_glob_only_returns_sequences_with_matching_files
+    touch "shot.1.tif", "shot.2.tif", "other.1.dpx", "notes.txt", "sub/shot.7.tif", "sub/é.1.tif", "shot.dir/file"
+    assert_equal ["shot.[1..2].tif"], Sequencer.from_glob("#{@dir}/shot*").map(&:to_s)
+    assert_equal ["shot.[1..2].tif"], Sequencer.from_glob("#{@dir}/*.2.tif").map(&:to_s)
+    assert_equal ["shot.7.tif", "shot.[1..2].tif"], Sequencer.from_glob("#{@dir}/**/shot*.tif").map(&:to_s).sort
+    assert_equal 1, Sequencer.from_glob("#{@dir}/sub/é*").length
+  end
+
   def test_extensions
     assert_equal ["a.1.TIF", "a.2.tif"], collapse("a.1.TIF", "a.2.tif")
     assert_equal ["a.[1..2].dpx.bz2"], collapse("a.1.dpx.bz2", "a.2.dpx.bz2")

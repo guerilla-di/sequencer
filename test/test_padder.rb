@@ -79,6 +79,8 @@ class PadderTest < Minitest::Test
 
     assert_equal !case_insensitive, rseqpad("-z", "2")
     assert_equal names, files.map { |name| File.read(File.join(@dir, name)) }.sort
+    # Do not stop halfway
+    assert_equal names, files if case_insensitive
   end
 
   private

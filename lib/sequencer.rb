@@ -81,10 +81,14 @@ module Sequencer
     Sequence.new(File.expand_path(directory), files)
   end
 
-  # Detect multiple sequences from a glob result
+  # Detect multiple sequences from a glob result. A sequence is returned
+  # with all of its files, even if the pattern only matches some of them
   def from_glob(glob_pattern)
-    dirs_of_matched_files = Dir.glob(glob_pattern).map(&File.method(:dirname)).uniq
-    dirs_of_matched_files.map(&method(:entries)).flatten
+    Dir.glob(glob_pattern).group_by { |path| File.dirname(path) }.flat_map do |directory, paths|
+      # The encoding of the matched paths is the one of the pattern, so compare bytes
+      matched = paths.to_set { |path| File.basename(path).b }
+      entries(directory).select { |seq| seq.any? { |filename| matched.include?(filename.b) } }
+    end
   end
 
   # Get a glob pattern and padding offset for a file in a sequence

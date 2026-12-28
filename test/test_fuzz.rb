@@ -178,10 +178,12 @@ class FuzzTest < Minitest::Test
   # Files contain their original names, so we notice if one replaces another
   def assert_keeps_files(dir, message)
     before = contents(dir)
+    names = Dir.children(dir).sort
     begin
       within_time_limit(message) { capture_io { yield } }
     rescue RuntimeError, ArgumentError, SystemCallError
-      # Refusing to rename is fine
+      # Refusing to rename is fine, but not when some files are already renamed
+      assert_equal names, Dir.children(dir).sort, message.inspect
     end
     assert_equal before, contents(dir), message.inspect
   end
