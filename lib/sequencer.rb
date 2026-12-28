@@ -4,6 +4,7 @@ module Sequencer
   UUID = /(?<![\da-f])\h{8}-\h{4}-\h{4}-\h{4}-\h{12}(?![\da-f])/i
 
   # The digit in extensions like .cr2, .r3d, .3fr or .mp4 is not a frame number, neither are digits in a UUID.
+  # Sequencer::Filename finds the same numbers but faster, use that instead.
   # The part before the number has to step over entire UUIDs, otherwise we would find a number inside of one
   NUMBERS_AT_END = /
     \A(?:#{UUID} | (?!#{UUID})(?m:.))*?\K
@@ -18,37 +19,26 @@ module Sequencer
   # into Sequence objects and returns them
   def from_enumerable(enum, assume_directory = "")
     # Remove all dotfiles, ensure files are presorted
-    actual_files = enum.reject { |e| File.basename(e).start_with?(".") }.sort
+    actual_files = enum.map(&:to_s).uniq.reject { |path| dotfile?(path) }.sort
 
     groups = {}
-
-    actual_files.each do |e|
-      if e =~ NUMBERS_AT_END
-        base = e[0...-[$1, $2].join.length]
-        key = [base, $2]
-        groups[key] ||= []
-        groups[key] << e
-      else
-        groups[e] = [e]
-      end
+    actual_files.each do |filename|
+      base, digits, suffix = Filename.split(filename)
+      key = digits ? [base, suffix] : filename
+      filenames, frame_numbers = (groups[key] ||= [[], []])
+      filenames << filename
+      frame_numbers << digits.to_i
     end
 
-    groups.map do |key, filenames|
-      Sequence.new(assume_directory, filenames)
+    groups.each_value.map do |filenames, frame_numbers|
+      Sequence.new(assume_directory, filenames, frame_numbers: frame_numbers)
     end
   end
 
   # Detects sequences in the passed directory (same as Dir.entries but returns Sequence objects).
   # Single files will be upgraded to single-frame Sequences
   def entries(of_dir)
-    # Remove all dotfiles and directories
-    actual_files = Dir.entries(of_dir).reject do |e|
-      e =~ /^\./
-    end.reject do |e|
-      File.directory?(File.join(of_dir, e))
-    end
-
-    from_enumerable(actual_files, of_dir)
+    from_enumerable(Dir.children(of_dir) - subdirectories(of_dir), of_dir)
   end
 
   # Detects sequences in the passed directory and all of it's subdirectories
@@ -60,11 +50,13 @@ module Sequencer
   # Detect a Sequence from a single file and return a handle to it
   def from_single_file(path_to_single_file)
     directory, filename = File.split(path_to_single_file)
-    match = NUMBERS_AT_END.match(filename)
-    files = if match
-      sibling_frames(directory, match)
+    base, digits, suffix = Filename.split(filename)
+    files = if digits
+      sibling_frames(directory, base, digits, suffix)
+    elsif File.exist?(path_to_single_file) && !File.directory?(path_to_single_file)
+      [filename]
     else
-      File.exist?(path_to_single_file) ? [filename] : []
+      []
     end
 
     Sequence.new(File.expand_path(directory), files)
@@ -78,31 +70,47 @@ module Sequencer
 
   # Get a glob pattern and padding offset for a file in a sequence
   def glob_and_padding_for(path)
-    match = NUMBERS_AT_END.match(path)
-    return nil unless match
+    base, digits, suffix = Filename.split(path)
+    return nil unless digits
 
-    plen = match[1].length
-    glob_pattern = escape_glob(match.pre_match) + ("[0-9]" * plen) + escape_glob(match[2].to_s)
-    [glob_pattern, plen]
+    [escape_glob(base) + ("[0-9]" * digits.length) + escape_glob(suffix), digits.length]
   end
 
   private
 
-  def escape_glob(str)
-    str.gsub(/[\\\[\]{}*?]/) { |char| "\\#{char}" }
+  def dotfile?(path)
+    # File.basename is slow-ish, and most paths do not need it
+    return false unless path.start_with?(".") || path.include?("/.")
+
+    File.basename(path).start_with?(".")
   end
 
-  # Finds the names of all files which differ from the matched filename only by frame number
-  def sibling_frames(directory, match)
-    padding = match[1].length
-    padded = match[1].start_with?("0")
+  def escape_glob(str)
+    Filename.escape(str, /[\\\[\]{}*?]/) { |char| "\\#{char}" }
+  end
 
-    Dir.glob(escape_glob(match.pre_match) + "*", base: directory).select do |f|
-      other = NUMBERS_AT_END.match(f)
-      next unless other && other.pre_match == match.pre_match && other[2] == match[2]
+  # Globbing for directories is much faster than calling File.directory? for every file, since the OS usually tells us
+  # what is a directory when listing. The encoding must be the one used for the filenames, otherwise "é" != "é"
+  def subdirectories(of_dir, encoding = Encoding.find("filesystem"))
+    Dir.glob("*/".encode(encoding), base: of_dir, sort: false).map { |name| name.delete_suffix("/") }
+  end
+
+  # Finds the names of all files which differ from the given filename only by frame number
+  def sibling_frames(directory, base, digits, suffix)
+    return [] unless File.directory?(directory)
+
+    padded = digits.start_with?("0")
+    # Globbing for the base would not find filenames with invalid bytes
+    names = Dir.children(directory, encoding: base.encoding).select { |name| name.start_with?(base) }
+    names -= subdirectories(directory, base.encoding)
+
+    names.select do |name|
+      other_base, other_digits, other_suffix = Filename.split(name)
+      next unless other_digits && other_base == base && other_suffix == suffix
 
       # Padded sequences outgrow their padding, 0999 is followed by 1000 and 9999 by 10000
-      !padded || other[1].length == padding || (other[1].length > padding && !other[1].start_with?("0"))
+      !padded || other_digits.length == digits.length ||
+        (other_digits.length > digits.length && !other_digits.start_with?("0"))
     end
   end
 
@@ -111,10 +119,11 @@ module Sequencer
     real_path = File.realpath(of_dir)
     return [] if parents.include?(real_path)
 
-    subdirs = Dir.children(of_dir).reject { |e| e.start_with?(".") }.map { |e| File.join(of_dir, e) }
-    subdirs.select { |path| File.directory?(path) }.inject(entries(of_dir)) do |found, dirpath|
-      found + entries_below(dirpath, parents + [real_path])
+    found = entries(of_dir)
+    subdirectories(of_dir).each do |name|
+      found.concat(entries_below(File.join(of_dir, name), parents + [real_path]))
     end
+    found
   end
 
   public
@@ -123,21 +132,27 @@ module Sequencer
     include Comparable
     include Enumerable
 
-    attr_reader :pattern
     attr_reader :directory
 
-    def initialize(directory, filenames)
+    # The frame_numbers are for internal use, to avoid having to look for them in the filenames again
+    def initialize(directory, filenames, frame_numbers: nil)
       raise "Cannot create a Sequence with no files" if filenames.empty?
-      @directory = directory.dup.freeze
-      @filenames = natural_sort(filenames)
-      @filenames.freeze
-      detect_gaps!
-      detect_pattern!
+      frame_numbers ||= filenames.map { |f| frame_no(f) }
+
+      @directory = directory.to_s.dup.freeze
+      @filenames, @frame_numbers = natural_sort(filenames, frame_numbers).each(&:freeze)
+      @ranges = to_ranges(@frame_numbers)
+      @base, @first_digits, @suffix = Filename.split(@filenames[0])
+    end
+
+    # Returns the pattern for the filenames, usable with printf
+    def pattern
+      @pattern ||= detect_pattern.freeze
     end
 
     # Returns true if the files in the sequence can have numbers
     def numbered?
-      @numbered ||= !!(@filenames[0] =~ NUMBERS_AT_END)
+      !@first_digits.nil?
     end
 
     # Returns true if this sequence has gaps
@@ -160,21 +175,21 @@ module Sequencer
     def to_sequences
       return [self] unless gaps?
 
-      segments = @filenames.slice_when { |a, b| frame_no(b) - frame_no(a) > 1 }
-      segments.map { |seg_filenames| self.class.new(@directory, seg_filenames) }
+      from = 0
+      @ranges.map do |range|
+        # There can be more files than frames, for example if there is both a "1.tif" and a "01.tif"
+        upto = @frame_numbers.bsearch_index { |number| number > range.end } || @frame_numbers.length
+        filenames, frame_numbers = @filenames[from...upto], @frame_numbers[from...upto]
+        from = upto
+        self.class.new(@directory, filenames, frame_numbers: frame_numbers)
+      end
     end
 
     def to_s
       return @filenames[0] if !numbered? || single_file?
 
-      printable = if single_file?
-        @ranges[0].begin
-      else
-        @ranges.map do |r|
-          "%d..%d" % [r.begin, r.end]
-        end.join(", ")
-      end
-      @inspect_pattern % "[#{printable}]"
+      printable = @ranges.map { |r| "#{r.begin}..#{r.end}" }.join(", ")
+      "#{@base}[#{printable}]#{@suffix}"
     end
 
     def expected_frames
@@ -202,17 +217,23 @@ module Sequencer
 
     # Check if this sequencer includes a file
     def include?(base_filename)
-      @filenames.include?(base_filename)
+      @lookup ||= @filenames.to_h { |f| [f, true] }
+      @lookup.key?(base_filename)
     end
 
     # Yields the filename of each file to the block
-    def each
-      @filenames.each { |f| yield(f) }
+    def each(&block)
+      return enum_for(:each) { length } unless block
+
+      @filenames.each(&block)
+      self
     end
 
     # Yield each absolute path to a file in the sequence to the block
     def each_path
-      to_paths.each { |path| yield(path) }
+      return enum_for(:each_path) { length } unless block_given?
+
+      @filenames.each { |f| yield(path_to(f)) }
     end
 
     # Returns the array of filenames
@@ -222,10 +243,7 @@ module Sequencer
 
     # Returns paths to the files
     def to_paths
-      # Sequences made from an Enumerable may have no directory, joining would make their paths absolute
-      return to_a if @directory.empty?
-
-      @filenames.map { |f| File.join(@directory, f) }
+      @filenames.map { |f| path_to(f) }
     end
 
     # Returns the number of the first frame in the sequence
@@ -247,9 +265,7 @@ module Sequencer
         with_pattern = [with_pattern, ".%0#{padz}d", escape_format(extension)].join
       end
 
-      rename_map = @filenames.inject({}) do |map, filename|
-        map.merge(filename => (with_pattern % frame_no(filename)))
-      end
+      rename_map = @filenames.zip(@frame_numbers).to_h { |filename, number| [filename, with_pattern % number] }
 
       destination = into_directory || directory
 
@@ -288,74 +304,80 @@ module Sequencer
     def <=>(other)
       return unless other.is_a?(Sequence)
 
-      to_paths <=> other.to_paths
+      # Usually the first file is enough to tell, and there can be a lot of files
+      by_first_path = first_path <=> other.first_path
+      by_first_path.zero? ? to_paths <=> other.to_paths : by_first_path
     end
 
     # Array#uniq, Set and Hash use these instead of <=>
     def eql?(other)
-      other.is_a?(Sequence) && to_paths == other.to_paths
+      self == other
     end
 
     def hash
-      to_paths.hash
+      [first_path, length].hash
+    end
+
+    protected
+
+    def first_path
+      path_to(@filenames[0])
     end
 
     private
 
-    def natural_sort(ar)
-      ar.sort_by { |e| frame_no(e) }
+    def path_to(filename)
+      # Sequences made from an Enumerable may have no directory, joining would make their paths absolute
+      @directory.empty? ? filename : File.join(@directory, filename)
+    end
+
+    # Returns both arrays in the order of the frames
+    def natural_sort(filenames, frame_numbers)
+      # Files which have the same frame number get sorted by name, but this is rare and takes longer
+      repeated = frame_numbers.uniq.length < frame_numbers.length
+      frame_numbers.zip(filenames).sort_by { |pair| repeated ? pair : pair[0] }.transpose.reverse
     end
 
     def frame_no(filename)
-      filename[NUMBERS_AT_END, 1].to_i
+      _, digits, _ = Filename.split(filename)
+      digits.to_i
     end
 
     # The extension without the frame number, which File.extname
     # would return for names like "file.0001"
     def extension
-      match = NUMBERS_AT_END.match(@filenames[0])
-      File.extname(match ? "f#{match[2]}" : @filenames[0])
+      File.extname(numbered? ? "f#{@suffix}" : @filenames[0])
     end
 
     def escape_format(str)
-      str.gsub("%", "%%")
+      Filename.escape(str, "%") { "%%" }
     end
 
-    def detect_pattern!
-      if numbered?
-        first = NUMBERS_AT_END.match(@filenames[0])
-        base, suffix = escape_format(first.pre_match), escape_format(first[2].to_s)
-        lowest_padding = first[1].length
-        highest_padding = @filenames[-1][NUMBERS_AT_END, 1].length
+    def detect_pattern
+      return @filenames[0].dup unless numbered?
 
-        natural = lowest_padding < highest_padding && (lowest_padding == 1 || !first[1].start_with?("0"))
-        @inspect_pattern = "#{base}%s#{suffix}"
-        @pattern = base + (natural ? "%d" : "%0#{lowest_padding}d") + suffix
-      else
-        @inspect_pattern = "%s"
-        @pattern = @filenames[0].dup
-      end
-
-      @inspect_pattern.freeze
-      @pattern.freeze
+      _, last_digits, _ = Filename.split(@filenames[-1])
+      padding = @first_digits.length
+      # Without padding the numbers get longer, 9 is followed by 10. If there is
+      # padding they also can, but only once they no longer fit - 0999, 1000, 10000
+      natural = padding < last_digits.length && (padding == 1 || !@first_digits.start_with?("0"))
+      escape_format(@base) + (natural ? "%d" : "%0#{padding}d") + escape_format(@suffix)
     end
 
-    def detect_gaps!
-      @ranges = to_ranges(@filenames.map { |f| frame_no(f) })
-    end
-
-    def to_ranges(array)
-      array.compact.sort.uniq.inject([]) do |result, elem|
-        result = [elem..elem] if result.length.zero?
-        if [result[-1].end, result[-1].end.succ].include?(elem)
-          result[-1] = result[-1].begin..elem
-        else
-          result.push(elem..elem)
+    def to_ranges(sorted_numbers)
+      ranges = []
+      first = last = sorted_numbers.first
+      sorted_numbers.each do |number|
+        if number > last + 1
+          ranges << (first..last)
+          first = number
         end
-        result
+        last = number
       end
+      ranges << (first..last)
     end
   end
 end
 
+require_relative "sequencer/filename"
 require_relative "sequencer/padder"
