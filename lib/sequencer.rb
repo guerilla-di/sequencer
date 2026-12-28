@@ -1,11 +1,15 @@
 module Sequencer
   require_relative "sequencer/version"
 
-  # The digit in extensions like .cr2, .r3d, .3fr or .mp4 is not a frame number
+  UUID = /(?<![\da-f])\h{8}-\h{4}-\h{4}-\h{4}-\h{12}(?![\da-f])/i
+
+  # The digit in extensions like .cr2, .r3d, .3fr or .mp4 is not a frame number, neither are digits in a UUID.
+  # The part before the number has to step over entire UUIDs, otherwise we would find a number inside of one
   NUMBERS_AT_END = /
-    (?!(?<=\.)\d[a-z]{2}\z | (?<=\.[a-z])\d[a-z]\z | (?<=\.[a-z]{2})\d\z)
+    \A(?:#{UUID} | (?!#{UUID})(?m:.))*?\K
+    (?!#{UUID} | (?<=\.)\d[a-z]{2}\z | (?<=\.[a-z])\d[a-z]\z | (?<=\.[a-z]{2})\d\z)
     (\d+)
-    ([^\d\/]*\.(?:\d[a-z]{2}|[a-z]\d[a-z]|[a-z]{2}\d) | [^\d\/]+)?\z
+    ((?:#{UUID} | [^\d\/])*\.(?:\d[a-z]{2}|[a-z]\d[a-z]|[a-z]{2}\d) | (?:#{UUID} | [^\d\/])+)?\z
   /xi
 
   extend self
