@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.org/guerilla-di/sequencer.svg?branch=master)](https://travis-ci.org/guerilla-di/sequencer)
+[![CI](https://github.com/guerilla-di/sequencer/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/guerilla-di/sequencer/actions/workflows/ci.yml)
 
 Sequencer is the swiss army knife of image sequence management for Ruby. It helps with things like
 
