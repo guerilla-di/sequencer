@@ -18,20 +18,38 @@ class Sequencer::Padder
   end
 
   def self.check_renames_for_dupes(renames)
-    # Check for dupes
-    destinations = renames.map { |e| e[1] }
+    # Check for dupes, and do it for all files before we start so that we do not stop halfway
+    clashes = renames.group_by { |_, to| fold_case(to) }.values.select do |similar|
+      next if similar.length < 2
 
-    if destinations.uniq.length != destinations.length
-      twice = destinations.tally.select { |_, count| count > 1 }.keys
+      similar.map(&:last).uniq.length < similar.length || ignores_case?(similar[0][0])
+    end
+    if clashes.any?
+      twice = clashes.flatten(1).map(&:last).uniq
       raise "Cannot rename - #{twice.join(", ")} will overwrite each other through mangled renames"
     end
 
     # rseqpad skips single files, so they are not in the list but can still be in the way
-    occupied = renames.select { |from, to| from != to && File.exist?(to) }.map(&:last)
+    occupied = renames.select { |from, to| Sequencer.occupied?(from, to) }.map(&:last)
     if occupied.any?
       raise "Cannot rename - #{occupied.join(", ")} already in place"
     end
   end
+
+  def self.fold_case(path)
+    # Changing the case raises if there are invalid bytes
+    path.valid_encoding? ? path.downcase : path.b.downcase
+  end
+  private_class_method :fold_case
+
+  # Tells whether "A.tif" and "a.tif" are the same for the file system the file is on
+  def self.ignores_case?(path)
+    filename = File.basename(path)
+    filename = filename.b unless filename.valid_encoding?
+    swapped = File.join(File.dirname(path).b, filename.swapcase.b)
+    swapped != path.b && File.identical?(path, swapped)
+  end
+  private_class_method :ignores_case?
 
   private
 

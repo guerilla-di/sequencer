@@ -70,6 +70,19 @@ class PadderTest < Minitest::Test
     assert_equal %w[a.1.tif a_1.tif a_2.tif], files
   end
 
+  def test_rseqpad_on_a_case_insensitive_file_system
+    # These become a.01.tif and A.01.tif
+    names = %w[A_1.tif A_2.tif a.1.tif a.2.tif]
+    touch(*names)
+    names.each { |name| File.write(File.join(@dir, name), name) }
+    case_insensitive = File.exist?(File.join(@dir, "A.1.TIF"))
+
+    assert_equal !case_insensitive, rseqpad("-z", "2")
+    assert_equal names, files.map { |name| File.read(File.join(@dir, name)) }.sort
+    # Do not stop halfway
+    assert_equal names, files if case_insensitive
+  end
+
   private
 
   def padded_names(filenames, length = nil)

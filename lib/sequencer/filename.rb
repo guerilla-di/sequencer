@@ -1,7 +1,8 @@
 # Finds the frame number in a filename. We do this for every file we see, sometimes for hundreds of thousands of them,
 # so this uses a few simple steps instead of a single regular expression - which would be several times slower.
 module Sequencer::Filename
-  LAST_NUMBER = /(\d+)[^\d\/]*\z/
+  # Only start at the first digit and never give digits back, otherwise long numbers take quadratic time
+  LAST_NUMBER = /(?<!\d)(\d++)[^\d\/]*+\z/
   EXTENSION_WITH_DIGIT = /\.(?:\d[a-z]{2}|[a-z]\d[a-z]|[a-z]{2}\d)\z/i
   UUID_MASK = "x" * 36
 

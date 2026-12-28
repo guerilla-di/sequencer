@@ -20,5 +20,7 @@ Sequencer::Padder.check_renames_for_dupes(renames)
 
 # And do the job
 renames.each do |from, to|
+  # We can still end up here if the file system thinks that "A.01.tif" and "a.01.tif" are the same
+  raise "Cannot rename #{from} - #{to} already in place" if Sequencer.occupied?(from, to)
   File.rename(from, to)
 end

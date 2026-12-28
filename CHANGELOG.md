@@ -6,6 +6,11 @@
 * Filenames with bytes that are invalid in the current encoding no longer raise, for example Latin-1 names or LANG=C
 * Sequencer.from_enumerable accepts Pathnames, and counts a file once if it is listed more than once
 * Sequencer.from_single_file does not mistake directories for frames
+* Sequencer.recursive_entries visits every directory once. With directories that link to each other it could take forever
+* Sequence#bulk_rename and rseqpad do not replace "B.1.tif" with "b.1.tif" on case-insensitive file systems
+* rseqpad detects such clashes before it starts renaming
+* Sequencer.from_glob only returns sequences with files that match the pattern, instead of everything in the directory
+* Long numbers and UUIDs in filenames no longer make the regular expressions explode
 * Sequence#each and Sequence#each_path return an Enumerator if there is no block
 * Sequence#directory is always a String, before it would be a Pathname if one was given
 * Files with the same frame number ("1.tif" and "01.tif") always have the same order
