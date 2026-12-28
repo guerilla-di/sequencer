@@ -19,6 +19,38 @@ class FilenamesTest < Minitest::Test
     assert_equal %w[clip.mp3 clip.mp4], collapse("clip.mp3", "clip.mp4")
   end
 
+  # The filenames from https://github.com/guerilla-di/sequencer/issues/2
+  def test_digital_cinema_filenames
+    uuid = "02090fb8-9559-4611-a366-c8f256d60714"
+    assert_equal ["[0..1].j2c"], collapse("000000.j2c", "000001.j2c")
+    assert_equal ["[0..1]"], collapse("0000000", "0000001")
+    assert_equal ["j2c_#{uuid}__[1..2].j2c"], collapse("j2c_#{uuid}__000001.j2c", "j2c_#{uuid}__000002.j2c")
+    assert_equal ["j2c_#{uuid}__[1..2]L.j2c", "j2c_#{uuid}__[1..2]R.j2c"],
+      collapse(*%w[1L 1R 2L 2R].map { |frame| "j2c_#{uuid}__00000#{frame}.j2c" })
+    assert_equal ["Shot_v01_[1..2].exr", "Shot_v02_[1..2].exr"],
+      collapse("Shot_v01_001.exr", "Shot_v01_002.exr", "Shot_v02_001.exr", "Shot_v02_002.exr")
+    assert_equal ["file.[0-9][0-9][0-9][0-9].j2c", 4], Sequencer.glob_and_padding_for("file.0004.j2c")
+  end
+
+  def test_uuid_after_the_frame_number
+    uuid = "e282bfb7-1432-45e3-8b26-317980c36297"
+    [uuid, uuid.upcase].each do |id|
+      seq = Sequencer.from_enumerable(["001_#{id}_.foo", "002_#{id}_.foo"]).first
+      assert_equal "[1..2]_#{id}_.foo", seq.to_s
+      assert_equal "002_#{id}_.foo", seq.pattern % 2
+    end
+    assert_equal ["a.[1..2].#{uuid}"], collapse("a.1.#{uuid}", "a.2.#{uuid}")
+    assert_equal ["a.[1..2]_#{uuid}.j2c"], collapse("a.1_#{uuid}.j2c", "a.2_#{uuid}.j2c")
+  end
+
+  def test_digits_in_uuids_are_not_frame_numbers
+    # These only differ in the last digit
+    names = %w[clip_24dfe0be-30a4-428f-be91-d36f11947181_v.mxf clip_24dfe0be-30a4-428f-be91-d36f11947182_v.mxf]
+    assert_equal names, collapse(*names)
+    refute sequence(names.first).numbered?
+    refute sequence("12345678-1234-1234-1234-123456789012").numbered?
+  end
+
   def test_digits_in_directories_are_not_frame_numbers
     assert_equal %w[/s1/foo.tif /s2/foo.tif], collapse("/s1/foo.tif", "/s2/foo.tif")
     assert_nil Sequencer.glob_and_padding_for("/s1/foo.tif")

@@ -8,7 +8,7 @@
 * Fix rseqpad and Sequencer::Padder, which crashed on every sequence
 * rseqpad pads to the length of the last frame number, accepts -z, refuses to overwrite existing files and does not
   turn "1.tif" into a hidden file
-* Do not treat digits in extensions (.cr2, .r3d, .mp4) or in directory names as frame numbers
+* Do not treat digits in extensions (.cr2, .j2c, .r3d, .mp4), UUIDs or directory names as frame numbers
 * Sequencer.from_single_file only picks up files of the same sequence, supports directories with glob characters and
   sequences which outgrow their padding
 * Sequencer.from_enumerable no longer drops paths starting with "./", and paths without a directory stay relative
