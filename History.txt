@@ -1,3 +1,21 @@
+=== 2.0.0
+
+* Require Ruby 3.0 or newer
+* Format the code with standardrb
+* Run all tests under Minitest, including two that were never picked up
+* Fix rseqpad and Sequencer::Padder, which crashed on every sequence
+* rseqpad pads to the length of the last frame number, accepts -z, refuses to overwrite existing files and does not
+  turn "1.tif" into a hidden file
+* Do not treat digits in extensions (.cr2, .r3d, .mp4) or in directory names as frame numbers
+* Sequencer.from_single_file only picks up files of the same sequence, supports directories with glob characters and
+  sequences which outgrow their padding
+* Sequencer.from_enumerable no longer drops paths starting with "./", and paths without a directory stay relative
+* Sequencer.recursive_entries does not follow symlinks back into parent directories
+* Sequence#pattern escapes percent signs, and keeps the padding of sequences which outgrow it
+* Sequence#bulk_rename works for files without extension and can keep the filenames when moving to another directory
+* Sequence works with Array#uniq, Set and Hash, and can be compared with other objects
+* Sequence#missing_frames and Sequence#to_sequences are correct if a frame number occurs more than once
+
 === 1.3.0
 
 * Add Sequencer.from_enum() for parsing out passed path lists

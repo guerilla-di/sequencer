@@ -1,24 +1,24 @@
 #!/usr/bin/env ruby
 
-require File.dirname(__FILE__) + "/../lib/sequencer"
-require 'optparse'
-$pad = nil
-OptionParser.new do | op |
-  op.on(" -z", "--zeroes LENGTH", Integer, "Set the specific pad length (otherwise sequence length)"){|pad| $pad = pad }
+require_relative "../lib/sequencer"
+require "optparse"
+pad = nil
+OptionParser.new do |op|
+  op.on("-z", "--zeroes LENGTH", Integer, "Set the specific pad length (otherwise the length of the last frame number)") { |length| pad = length }
 end.parse!
 
 d = ARGV.shift || Dir.pwd
 
 renames = []
-Sequencer.entries(d).each do | e |
+Sequencer.entries(d).each do |e|
   next if e.length < 2
-  r = Sequencer::Padder.new(e, $pad)
+  r = Sequencer::Padder.new(e, pad)
   renames += r.get_renames
 end
 
 Sequencer::Padder.check_renames_for_dupes(renames)
 
 # And do the job
-renames.each do | from, to |
+renames.each do |from, to|
   File.rename(from, to)
 end

@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 
-require File.dirname(__FILE__) + "/../lib/sequencer"
+require_relative "../lib/sequencer"
 d = ARGV.shift || Dir.pwd
 
-Sequencer.entries(d).each do | e |
+Sequencer.entries(d).each do |e|
   puts e
 end

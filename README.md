@@ -44,6 +44,8 @@ and when dealing with an `Enumerable` of filenames (not necessarily from a file 
 
 ## Installation:
 
+Sequencer requires Ruby 3.0 or newer.
+
     $ gem install sequencer
 
 ## License
