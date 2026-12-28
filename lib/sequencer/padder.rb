@@ -1,6 +1,8 @@
 class Sequencer::Padder
   def initialize(with_sequence, pad_length = nil)
     @sequence = with_sequence
+    raise ArgumentError, "The pad length must not be negative" if pad_length.to_i < 0
+
     @padz = (pad_length || @sequence.last_frame_no.to_s.length).to_i
   end
 
@@ -9,7 +11,9 @@ class Sequencer::Padder
   def get_renames
     @sequence.to_paths.map do |path|
       filename = File.basename(path)
-      [path, path.delete_suffix(filename) + pad(filename)]
+      # String#delete_suffix does nothing if the filename has invalid bytes
+      directory = path.byteslice(0, path.bytesize - filename.bytesize)
+      [path, directory + pad(filename)]
     end
   end
 
@@ -32,12 +36,13 @@ class Sequencer::Padder
   private
 
   def pad(filename)
-    match = Sequencer::NUMBERS_AT_END.match(filename)
-    return filename unless match
+    base, digits, suffix = Sequencer::Filename.split(filename)
+    return filename unless digits
 
-    base = match.pre_match.sub(/[.\-_]\z/, "")
-    number = "%0#{@padz}d" % match[1].to_i
     # A leading dot would turn "1.tif" into a hidden file
-    [base, number].reject(&:empty?).join(".") + match[2].to_s
+    base = base.b.sub(/[.\-_]\z/n, "").force_encoding(base.encoding)
+    separator = base.empty? ? "" : "."
+    number = "%0#{@padz}d" % digits.to_i
+    "#{base}#{separator}#{number}#{suffix}"
   end
 end

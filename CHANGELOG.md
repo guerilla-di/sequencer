@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+* Large sequences are up to 17 times faster to detect and split, and Sequence#include? no longer scans all files
+* Filenames with bytes that are invalid in the current encoding no longer raise, for example Latin-1 names or LANG=C
+* Sequencer.from_enumerable accepts Pathnames, and counts a file once if it is listed more than once
+* Sequencer.from_single_file does not mistake directories for frames
+* Sequence#each and Sequence#each_path return an Enumerator if there is no block
+* Sequence#directory is always a String, before it would be a Pathname if one was given
+* Files with the same frame number ("1.tif" and "01.tif") always have the same order
+* Sequencer::Padder and rseqpad refuse a negative pad length, which would put spaces in filenames
+
 ## 2.0.0
 
 * Require Ruby 3.0 or newer

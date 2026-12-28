@@ -89,6 +89,7 @@ class FilenamesTest < Minitest::Test
   def test_from_single_file_raises_for_missing_files
     assert_raises(RuntimeError) { from_single_file("nope.tif") }
     assert_raises(RuntimeError) { from_single_file("nope.01.tif") }
+    assert_raises(RuntimeError) { from_single_file("nope/a.01.tif") }
   end
 
   def test_sequences_outgrowing_their_padding
