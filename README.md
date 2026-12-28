@@ -58,6 +58,18 @@ The tests include a fuzzer, which uses the Minitest seed. If it finds something,
 
 and to search for longer, use `FUZZ_ROUNDS=20`.
 
+The benchmarks are in `duel/`. To compare your changes with master using [Duel](https://github.com/sferik/duel-ruby),
+which needs Ruby 3.3 or newer:
+
+    $ bundle exec duel
+
+This also runs for every pull request and every push to master, and fails if something takes over 5% more CPU time or makes
+over 10% more allocations. If that is a price worth paying, add the `duel: accept` label to the pull request and run the job again.
+
+Every night master gets compared with the last release, on all Ruby versions that Duel supports. To do the same:
+
+    $ bundle exec duel --base last-release
+
 To release a new version, update `lib/sequencer/version.rb` and `CHANGELOG.md`, commit and run `bundle exec rake release`.
 This runs the tests and the linter, tags the version, pushes to GitHub and publishes the gem to RubyGems.
 

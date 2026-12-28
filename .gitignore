@@ -3,3 +3,4 @@ doc
 .autotest
 Gemfile.lock
 .bundle
+tmp

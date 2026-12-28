@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class Sequencer::Padder
   def initialize(with_sequence, pad_length = nil)
     @sequence = with_sequence
@@ -58,7 +60,7 @@ class Sequencer::Padder
     return filename unless digits
 
     # A leading dot would turn "1.tif" into a hidden file
-    base = base.b.sub(/[.\-_]\z/n, "").force_encoding(base.encoding)
+    base = base.chop if base.end_with?(".", "-", "_")
     separator = base.empty? ? "" : "."
     number = "%0#{@padz}d" % digits.to_i
     "#{base}#{separator}#{number}#{suffix}"

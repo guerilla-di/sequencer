@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require "set"
 
 module Sequencer
@@ -70,15 +72,15 @@ module Sequencer
   def from_single_file(path_to_single_file)
     directory, filename = File.split(path_to_single_file)
     base, digits, suffix = Filename.split(filename)
-    files = if digits
+    files, frame_numbers = if digits
       sibling_frames(directory, base, digits, suffix)
     elsif File.exist?(path_to_single_file) && !File.directory?(path_to_single_file)
-      [filename]
+      [[filename], [0]]
     else
-      []
+      [[], []]
     end
 
-    Sequence.new(File.expand_path(directory), files)
+    Sequence.new(File.expand_path(directory), files, frame_numbers: frame_numbers)
   end
 
   # Detect multiple sequences from a glob result. A sequence is returned
@@ -125,23 +127,29 @@ module Sequencer
     Dir.glob("*/".encode(encoding), base: of_dir, sort: false).map { |name| name.delete_suffix("/") }
   end
 
-  # Finds the names of all files which differ from the given filename only by frame number
+  # Finds the names of all files which differ from the given filename
+  # only by frame number, and returns them and their frame numbers
   def sibling_frames(directory, base, digits, suffix)
-    return [] unless File.directory?(directory)
+    return [[], []] unless File.directory?(directory)
 
     padded = digits.start_with?("0")
     # Globbing for the base would not find filenames with invalid bytes
     names = Dir.children(directory, encoding: base.encoding).select { |name| name.start_with?(base) }
     names -= subdirectories(directory, base.encoding)
 
-    names.select do |name|
+    filenames, frame_numbers = [], []
+    names.each do |name|
       other_base, other_digits, other_suffix = Filename.split(name)
       next unless other_digits && other_base == base && other_suffix == suffix
 
       # Padded sequences outgrow their padding, 0999 is followed by 1000 and 9999 by 10000
-      !padded || other_digits.length == digits.length ||
-        (other_digits.length > digits.length && !other_digits.start_with?("0"))
+      outgrown = other_digits.length > digits.length && !other_digits.start_with?("0")
+      next unless !padded || other_digits.length == digits.length || outgrown
+
+      filenames << name
+      frame_numbers << other_digits.to_i
     end
+    [filenames, frame_numbers]
   end
 
   public
@@ -352,6 +360,9 @@ module Sequencer
 
     # Returns both arrays in the order of the frames
     def natural_sort(filenames, frame_numbers)
+      # Directories can have lots of files which are not in a sequence
+      return [filenames.dup, frame_numbers.dup] if filenames.length == 1
+
       # Files which have the same frame number get sorted by name, but this is rare and takes longer
       repeated = frame_numbers.uniq.length < frame_numbers.length
       frame_numbers.zip(filenames).sort_by { |pair| repeated ? pair : pair[0] }.transpose.reverse
