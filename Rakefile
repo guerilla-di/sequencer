@@ -2,6 +2,9 @@ require "bundler/gem_tasks"
 require "rake/testtask"
 require "standard/rake"
 
+# The executables have no .rb extension, so standardrb only checks them when they are named
+ENV["STANDARDOPTS"] ||= ". #{Dir["bin/*"].join(" ")}"
+
 desc "Run all tests"
 Rake::TestTask.new("test") do |t|
   t.libs << "test"
@@ -10,3 +13,6 @@ Rake::TestTask.new("test") do |t|
 end
 
 task default: [:test, :standard]
+
+# "release" starts with "build", so nothing gets tagged or pushed if this fails
+task build: :default

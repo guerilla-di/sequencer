@@ -3,18 +3,26 @@ require_relative "lib/sequencer/version"
 Gem::Specification.new do |s|
   s.name = "sequencer"
   s.version = Sequencer::VERSION
-  s.required_ruby_version = ">= 3.0"
-
   s.authors = ["Julik Tarkhanov"]
   s.email = "me@julik.nl"
-  s.executables = ["rseqls", "rseqpad", "rseqrename"]
-  s.extra_rdoc_files = ["README.md"]
-  s.files = `git ls-files -z`.split("\x0")
-  s.homepage = "http://guerilla-di.org/sequencer"
-  s.licenses = ["MIT"]
-  s.require_paths = ["lib"]
+
   s.summary = "Image sequence sorting, scanning and manipulation"
-  s.add_development_dependency "rake"
-  s.add_development_dependency "minitest"
-  s.add_development_dependency "standard"
+  s.description = "Collapses directory listings into image sequences, finds missing frames and renames sequences in bulk"
+  s.homepage = "https://github.com/guerilla-di/sequencer"
+  s.license = "MIT"
+  s.required_ruby_version = ">= 3.0"
+
+  s.metadata = {
+    "allowed_push_host" => "https://rubygems.org",
+    "bug_tracker_uri" => "#{s.homepage}/issues",
+    "changelog_uri" => "#{s.homepage}/blob/master/CHANGELOG.md",
+    "source_code_uri" => s.homepage,
+    "rubygems_mfa_required" => "true"
+  }
+
+  tracked_files = %w[git ls-files -z -- bin lib README.md CHANGELOG.md LICENSE.txt]
+  s.files = IO.popen(tracked_files, chdir: __dir__) { |io| io.read.split("\x0") }
+  s.bindir = "bin"
+  s.executables = ["rseqls", "rseqpad", "rseqrename"]
+  s.extra_rdoc_files = ["README.md", "CHANGELOG.md", "LICENSE.txt"]
 end

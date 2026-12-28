@@ -1,4 +1,6 @@
-=== 2.0.0
+# Changelog
+
+## 2.0.0
 
 * Require Ruby 3.0 or newer
 * Format the code with standardrb
@@ -16,45 +18,45 @@
 * Sequence works with Array#uniq, Set and Hash, and can be compared with other objects
 * Sequence#missing_frames and Sequence#to_sequences are correct if a frame number occurs more than once
 
-=== 1.3.0
+## 1.3.0
 
 * Add Sequencer.from_enum() for parsing out passed path lists
 
-=== 1.2.0
+## 1.2.0
 
 * Adds Sequencer.recursive_entries() for recursive sequence scans
 
-=== 1.1.1
+## 1.1.1
 
 * Fix comparison bugs
 
-=== 1.1.0
+## 1.1.0
 
 * Make Sequence comparable to allow for sorted and unique sequences
 
-=== 1.0.5
+## 1.0.5
 
 * Dicking around with testing frameworks that become obsolete is the worst thing ever.
 
-=== 1.0.4
+## 1.0.4
 
 * Add rseqrename binary that batch-renames sequences
 
-=== 1.0.3
+## 1.0.3
 
 * Add rseqpad binary that zero-pads sequences
 
-=== 1.0.2
+## 1.0.2
 
 * Add Sequence#from_glob for scavenging all sequences from all subdirs
 * Add Sequence#first_frame_no and Sequence#last_frame_no for first and last frame offset
 * Add Sequence#to_sequences that returns the whole subsequences contained within a sequence
 
-=== 1.0.1
+## 1.0.1
 
 * Add Sequence#length, Sequence#to_a, Sequence#directory and Sequence#to_paths
 
-=== 1.0.0
+## 1.0.0
 
 * 1 major enhancement
 

@@ -17,8 +17,7 @@ jobs:
         with:
           ruby-version: "4.0"
           bundler-cache: true
-      # The executables have no .rb extension, so standardrb only checks them when they are named
-      - run: bundle exec standardrb . bin/*
+      - run: bundle exec rake standard
 
   test:
     runs-on: ubuntu-latest
