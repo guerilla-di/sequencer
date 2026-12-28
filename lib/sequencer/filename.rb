@@ -1,6 +1,9 @@
+# frozen_string_literal: true
+
 # Finds the frame number in a filename. We do this for every file we see, sometimes for hundreds of thousands of them,
 # so this uses a few simple steps instead of a single regular expression - which would be several times slower.
 module Sequencer::Filename
+  DIGIT = /\d/
   # Only start at the first digit and never give digits back, otherwise long numbers take quadratic time
   LAST_NUMBER = /(?<!\d)(\d++)[^\d\/]*+\z/
   EXTENSION_WITH_DIGIT = /\.(?:\d[a-z]{2}|[a-z]\d[a-z]|[a-z]{2}\d)\z/i
@@ -11,6 +14,7 @@ module Sequencer::Filename
   # or nil if there is no frame number in the filename
   def self.split(filename)
     return split_bytes(filename) unless filename.valid_encoding?
+    return unless filename.match?(DIGIT)
 
     # Hide everything that has digits which do not count, without changing the offsets
     searchable = filename
