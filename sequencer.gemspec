@@ -20,8 +20,10 @@ Gem::Specification.new do |s|
     "rubygems_mfa_required" => "true"
   }
 
-  tracked_files = %w[git ls-files -z -- bin lib README.md CHANGELOG.md LICENSE.txt]
+  tracked_files = %w[git ls-files -z -- bin lib sig README.md CHANGELOG.md LICENSE.txt]
   s.files = IO.popen(tracked_files, chdir: __dir__) { |io| io.read.split("\x0") }
+  # Not in git, "rake build" makes these
+  s.files += Dir.glob("sig/generated/**/*.rbs", base: __dir__)
   s.bindir = "bin"
   s.executables = ["rseqls", "rseqpad", "rseqrename"]
   s.extra_rdoc_files = ["README.md", "CHANGELOG.md", "LICENSE.txt"]

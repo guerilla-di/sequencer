@@ -20,5 +20,12 @@ task default: [:test, :standard]
 # Steep needs a newer Ruby than we do
 task default: :types if RUBY_VERSION >= "3.3"
 
+desc "Generate the type signatures that go into the gem"
+task :signatures do
+  rm_rf "sig/generated"
+  sh "rbs-inline", "--opt-out", "--output=sig/generated", "lib"
+  sh "rbs", "-I", "sig", "validate"
+end
+
 # "release" starts with "build", so nothing gets tagged or pushed if this fails
-task build: :default
+task build: [:default, :signatures]

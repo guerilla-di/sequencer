@@ -54,6 +54,7 @@ Run `bundle install`, then `bundle exec rake` for the tests, the linter and the 
 
 The types are in the comments, using the [inline RBS syntax](https://github.com/ruby/rbs/blob/master/docs/inline.md).
 [Steep](https://github.com/soutaro/steep) checks them with `bundle exec rake types`, which needs Ruby 3.3 or newer.
+The gem ships with signatures generated from these comments. `bundle exec rake build` takes care of that, so do not use `gem build`.
 
 The tests include a fuzzer, which uses the Minitest seed. If it finds something, repeat it with the seed from the output:
 

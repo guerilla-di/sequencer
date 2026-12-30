@@ -4,3 +4,4 @@ doc
 Gemfile.lock
 .bundle
 tmp
+sig/generated

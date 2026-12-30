@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.2.0
+
+* The gem includes RBS type signatures, for use with Steep and other type checkers
+
 ## 2.1.0
 
 * Large sequences are up to 17 times faster to detect and split, and Sequence#include? no longer scans all files

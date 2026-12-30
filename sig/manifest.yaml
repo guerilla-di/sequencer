@@ -1,0 +1,3 @@
+# Pathname is only built into newer versions of RBS
+dependencies:
+  - name: pathname

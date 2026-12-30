@@ -19,6 +19,7 @@ jobs:
           bundler-cache: true
       - run: bundle exec rake standard
       - run: bundle exec rake types
+      - run: bundle exec rake signatures
 
   test:
     runs-on: ubuntu-latest
